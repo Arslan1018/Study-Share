@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Circle Background -->
+    <path
+        android:fillColor="#1976D2"
+        android:pathData="M50,0 A50,50 0 1,0 50,100 A50,50 0 1,0 50,0 Z"/>
+    <!-- Open Book Icon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M25,35 C25,35 35,30 50,36 C65,30 75,35 75,35 L75,72 C75,72 65,67 50,73 C35,67 25,72 25,72 Z"/>
+    <path
+        android:strokeColor="#1976D2"
+        android:strokeWidth="2"
+        android:pathData="M50,36 L50,73"/>
+    <!-- Graduation Cap / Accent -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M50,18 L72,28 L50,38 L28,28 Z"/>
+</vector>

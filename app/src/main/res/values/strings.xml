@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">StudyShare</string>
+    <string name="tagline">Share Knowledge. Learn Together.</string>
+    <string name="login_title">Welcome Back!</string>
+    <string name="login_subtitle">Log in to access your notes</string>
+    <string name="email_hint">Email Address</string>
+    <string name="password_hint">Password</string>
+    <string name="confirm_password_hint">Confirm Password</string>
+    <string name="full_name_hint">Full Name</string>
+    <string name="register_title">Create Account</string>
+    <string name="register_subtitle">Join StudyShare today</string>
+    <string name="login_button">Sign In</string>
+    <string name="register_button">Sign Up</string>
+    <string name="goto_register">Don\'t have an account? Sign Up</string>
+    <string name="goto_login">Already have an account? Sign In</string>
+    <string name="role_student">Student</string>
+    <string name="role_admin">Administrator</string>
+    <string name="select_role">Select Role:</string>
+    <string name="logout">Logout</string>
+</resources>
