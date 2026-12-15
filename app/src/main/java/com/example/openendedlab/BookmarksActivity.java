@@ -20,7 +20,7 @@ public class BookmarksActivity extends AppCompatActivity implements NoteAdapter.
     private RecyclerView rvBookmarkedNotes;
     private TextView tvEmptyBookmarks;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
     private NoteAdapter noteAdapter;
     private List<Note> bookmarkedNotes;
@@ -31,7 +31,7 @@ public class BookmarksActivity extends AppCompatActivity implements NoteAdapter.
         setContentView(R.layout.activity_bookmarks);
 
         sessionManager = new SessionManager(this);
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         btnBack = findViewById(R.id.btnBack);
         rvBookmarkedNotes = findViewById(R.id.rvBookmarkedNotes);
@@ -48,15 +48,25 @@ public class BookmarksActivity extends AppCompatActivity implements NoteAdapter.
     }
 
     private void loadBookmarks() {
-        int userId = sessionManager.getUserId();
-        bookmarkedNotes = databaseHelper.getBookmarkedNotes(userId);
-        noteAdapter.updateList(bookmarkedNotes);
+        String userId = sessionManager.getUserId();
+        firebaseHelper.getBookmarkedNotes(userId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> notes) {
+                bookmarkedNotes = notes;
+                noteAdapter.updateList(bookmarkedNotes);
 
-        if (bookmarkedNotes.isEmpty()) {
-            tvEmptyBookmarks.setVisibility(View.VISIBLE);
-        } else {
-            tvEmptyBookmarks.setVisibility(View.GONE);
-        }
+                if (bookmarkedNotes.isEmpty()) {
+                    tvEmptyBookmarks.setVisibility(View.VISIBLE);
+                } else {
+                    tvEmptyBookmarks.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                tvEmptyBookmarks.setVisibility(View.VISIBLE);
+            }
+        });
     }
 
     @Override
@@ -68,10 +78,19 @@ public class BookmarksActivity extends AppCompatActivity implements NoteAdapter.
 
     @Override
     public void onBookmarkClick(Note note, int position) {
-        int userId = sessionManager.getUserId();
-        databaseHelper.toggleBookmark(userId, note.getId());
-        Toast.makeText(this, "Bookmark removed", Toast.LENGTH_SHORT).show();
-        loadBookmarks();
+        String userId = sessionManager.getUserId();
+        firebaseHelper.toggleBookmark(userId, note.getId(), new FirebaseHelper.DataCallback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean isBookmarked) {
+                Toast.makeText(BookmarksActivity.this, "Bookmark removed", Toast.LENGTH_SHORT).show();
+                loadBookmarks();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Toast.makeText(BookmarksActivity.this, "Failed to remove bookmark", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     @Override

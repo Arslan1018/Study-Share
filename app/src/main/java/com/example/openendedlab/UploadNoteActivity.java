@@ -20,10 +20,6 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-
 public class UploadNoteActivity extends AppCompatActivity {
 
     private TextInputEditText etNoteTitle, etDescription;
@@ -33,7 +29,7 @@ public class UploadNoteActivity extends AppCompatActivity {
     private MaterialButton btnSubmitUpload;
     private ImageButton btnBack;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
 
     private Uri selectedPdfUri = null;
@@ -63,7 +59,7 @@ public class UploadNoteActivity extends AppCompatActivity {
             return;
         }
 
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         initViews();
         setupSpinners();
@@ -127,54 +123,32 @@ public class UploadNoteActivity extends AppCompatActivity {
             return;
         }
 
-        String savedFileUriString = "";
-        if (selectedPdfUri != null) {
-            savedFileUriString = copyPdfToInternalStorage(selectedPdfUri, selectedFileName);
-        } else {
+        if (selectedPdfUri == null) {
             selectedFileName = title.replaceAll("\\s+", "_") + ".pdf";
             selectedFileSize = "1.5 MB";
         }
 
-        int uploaderId = sessionManager.getUserId();
+        String uploaderId = sessionManager.getUserId();
         String uploaderName = sessionManager.getUserName();
 
-        long noteId = databaseHelper.insertNote(title, subject, semester, description,
-                savedFileUriString, selectedFileName, selectedFileSize, uploaderId, uploaderName);
+        btnSubmitUpload.setEnabled(false);
+        firebaseHelper.uploadPdfAndCreateNote(title, subject, semester, description,
+                selectedPdfUri, selectedFileName, selectedFileSize, uploaderId, uploaderName,
+                new FirebaseHelper.DataCallback<String>() {
+                    @Override
+                    public void onSuccess(String noteId) {
+                        btnSubmitUpload.setEnabled(true);
+                        NotificationHelper.sendUploadNotification(UploadNoteActivity.this, title);
+                        Toast.makeText(UploadNoteActivity.this, "Note published successfully!", Toast.LENGTH_LONG).show();
+                        setResult(RESULT_OK);
+                        finish();
+                    }
 
-        if (noteId != -1) {
-            NotificationHelper.sendUploadNotification(this, title);
-            Toast.makeText(this, "Note published successfully!", Toast.LENGTH_LONG).show();
-            setResult(RESULT_OK);
-            finish();
-        } else {
-            Toast.makeText(this, "Failed to publish note. Please try again.", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private String copyPdfToInternalStorage(Uri uri, String fileName) {
-        try {
-            File pdfDir = new File(getFilesDir(), "pdfs");
-            if (!pdfDir.exists()) {
-                pdfDir.mkdirs();
-            }
-            File destinationFile = new File(pdfDir, System.currentTimeMillis() + "_" + fileName);
-            InputStream is = getContentResolver().openInputStream(uri);
-            FileOutputStream fos = new FileOutputStream(destinationFile);
-
-            byte[] buffer = new byte[4096];
-            int read;
-            if (is != null) {
-                while ((read = is.read(buffer)) != -1) {
-                    fos.write(buffer, 0, read);
-                }
-                is.close();
-            }
-            fos.flush();
-            fos.close();
-            return Uri.fromFile(destinationFile).toString();
-        } catch (Exception e) {
-            e.printStackTrace();
-            return uri.toString();
-        }
+                    @Override
+                    public void onError(String errorMessage) {
+                        btnSubmitUpload.setEnabled(true);
+                        Toast.makeText(UploadNoteActivity.this, "Failed to publish note: " + errorMessage, Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 }

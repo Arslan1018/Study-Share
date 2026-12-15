@@ -1,8 +1,6 @@
 package com.example.openendedlab;
 
 import android.content.Intent;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.widget.ImageButton;
 import android.widget.TextView;
@@ -12,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class AdminDashboardActivity extends AppCompatActivity implements NoteAdapter.OnNoteClickListener {
@@ -20,7 +19,7 @@ public class AdminDashboardActivity extends AppCompatActivity implements NoteAda
     private TextView tvAdminStatUsers, tvAdminStatNotes, tvAdminStatBookmarks;
     private RecyclerView rvAdminNotes;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
     private NoteAdapter noteAdapter;
     private List<Note> noteList;
@@ -31,7 +30,6 @@ public class AdminDashboardActivity extends AppCompatActivity implements NoteAda
 
         sessionManager = new SessionManager(this);
 
-        // Strict Role-based check in Java code
         if (!sessionManager.isAdmin()) {
             Toast.makeText(this, "Access Denied: Administrator role required.", Toast.LENGTH_LONG).show();
             finish();
@@ -39,7 +37,7 @@ public class AdminDashboardActivity extends AppCompatActivity implements NoteAda
         }
 
         setContentView(R.layout.activity_admin_dashboard);
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         initViews();
         loadAdminStats();
@@ -54,43 +52,39 @@ public class AdminDashboardActivity extends AppCompatActivity implements NoteAda
         rvAdminNotes = findViewById(R.id.rvAdminNotes);
 
         btnBack.setOnClickListener(v -> finish());
+
+        noteList = new ArrayList<>();
+        noteAdapter = new NoteAdapter(noteList, this);
         rvAdminNotes.setLayoutManager(new LinearLayoutManager(this));
+        rvAdminNotes.setAdapter(noteAdapter);
     }
 
     private void loadAdminStats() {
-        SQLiteDatabase db = databaseHelper.getReadableDatabase();
+        firebaseHelper.getAdminStats(new FirebaseHelper.AdminStatsCallback() {
+            @Override
+            public void onSuccess(int usersCount, int notesCount, int bookmarksCount) {
+                tvAdminStatUsers.setText("Users: " + usersCount);
+                tvAdminStatNotes.setText("Notes: " + notesCount);
+                tvAdminStatBookmarks.setText("Bookmarks: " + bookmarksCount);
+            }
 
-        long usersCount = 0;
-        Cursor cUsers = db.rawQuery("SELECT COUNT(*) FROM " + DatabaseHelper.TABLE_USERS, null);
-        if (cUsers != null && cUsers.moveToFirst()) {
-            usersCount = cUsers.getLong(0);
-            cUsers.close();
-        }
-
-        long notesCount = 0;
-        Cursor cNotes = db.rawQuery("SELECT COUNT(*) FROM " + DatabaseHelper.TABLE_NOTES, null);
-        if (cNotes != null && cNotes.moveToFirst()) {
-            notesCount = cNotes.getLong(0);
-            cNotes.close();
-        }
-
-        long bmCount = 0;
-        Cursor cBm = db.rawQuery("SELECT COUNT(*) FROM " + DatabaseHelper.TABLE_BOOKMARKS, null);
-        if (cBm != null && cBm.moveToFirst()) {
-            bmCount = cBm.getLong(0);
-            cBm.close();
-        }
-
-        tvAdminStatUsers.setText("Users: " + usersCount);
-        tvAdminStatNotes.setText("Notes: " + notesCount);
-        tvAdminStatBookmarks.setText("Bookmarks: " + bmCount);
+            @Override
+            public void onError(String errorMessage) {}
+        });
     }
 
     private void loadAdminNotes() {
-        int userId = sessionManager.getUserId();
-        noteList = databaseHelper.getAllNotes(userId);
-        noteAdapter = new NoteAdapter(noteList, this);
-        rvAdminNotes.setAdapter(noteAdapter);
+        String userId = sessionManager.getUserId();
+        firebaseHelper.getAllNotes(userId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> notes) {
+                noteList = notes;
+                noteAdapter.updateList(noteList);
+            }
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
     }
 
     @Override
@@ -102,10 +96,17 @@ public class AdminDashboardActivity extends AppCompatActivity implements NoteAda
 
     @Override
     public void onBookmarkClick(Note note, int position) {
-        int userId = sessionManager.getUserId();
-        boolean isBookmarked = databaseHelper.toggleBookmark(userId, note.getId());
-        note.setBookmarked(isBookmarked);
-        noteAdapter.notifyItemChanged(position);
+        String userId = sessionManager.getUserId();
+        firebaseHelper.toggleBookmark(userId, note.getId(), new FirebaseHelper.DataCallback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean isBookmarked) {
+                note.setBookmarked(isBookmarked);
+                noteAdapter.notifyItemChanged(position);
+            }
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
     }
 
     @Override

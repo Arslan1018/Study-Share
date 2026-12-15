@@ -28,10 +28,10 @@ public class NoteDetailsActivity extends AppCompatActivity {
     private ImageButton btnBack, btnBookmarkDetail;
     private MaterialButton btnOpenPdf, btnDeleteNote;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
     private Note currentNote;
-    private int noteId = -1;
+    private String noteId = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,10 +39,10 @@ public class NoteDetailsActivity extends AppCompatActivity {
         setContentView(R.layout.activity_note_details);
 
         sessionManager = new SessionManager(this);
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
-        noteId = getIntent().getIntExtra(EXTRA_NOTE_ID, -1);
-        if (noteId == -1) {
+        noteId = getIntent().getStringExtra(EXTRA_NOTE_ID);
+        if (noteId == null || noteId.isEmpty()) {
             Toast.makeText(this, "Invalid Note ID", Toast.LENGTH_SHORT).show();
             finish();
             return;
@@ -78,43 +78,67 @@ public class NoteDetailsActivity extends AppCompatActivity {
     }
 
     private void loadNoteDetails() {
-        int currentUserId = sessionManager.getUserId();
-        List<Note> allNotes = databaseHelper.getAllNotes(currentUserId);
-        for (Note n : allNotes) {
-            if (n.getId() == noteId) {
-                currentNote = n;
-                break;
-            }
-        }
-
-        if (currentNote == null) {
-            Toast.makeText(this, "Note not found", Toast.LENGTH_SHORT).show();
-            finish();
-            return;
-        }
-
-        tvDetailTitle.setText(currentNote.getTitle());
-        tvDetailUploader.setText("Uploaded by " + currentNote.getUploaderName() + " • " + currentNote.getCreatedAt());
-        tvDetailSubject.setText(currentNote.getSubject());
-        tvDetailSemester.setText("Semester " + currentNote.getSemester());
-        
-        String desc = currentNote.getDescription();
-        tvDetailDescription.setText(desc != null && !desc.trim().isEmpty() ? desc : "No description provided.");
-
-        updateRatingDisplay();
-        updateBookmarkIcon();
-
-        // Load existing user rating
-        float userRating = databaseHelper.getUserRating(currentUserId, noteId);
-        ratingBarUser.setRating(userRating);
-
-        ratingBarUser.setOnRatingBarChangeListener((ratingBar, rating, fromUser) -> {
-            if (fromUser && rating > 0) {
-                boolean success = databaseHelper.addOrUpdateRating(currentUserId, noteId, rating);
-                if (success) {
-                    Toast.makeText(NoteDetailsActivity.this, "Rating updated: " + rating + " stars", Toast.LENGTH_SHORT).show();
-                    loadNoteDetails(); // Refresh rating averages
+        String currentUserId = sessionManager.getUserId();
+        firebaseHelper.getAllNotes(currentUserId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> allNotes) {
+                for (Note n : allNotes) {
+                    if (n.getId().equals(noteId)) {
+                        currentNote = n;
+                        break;
+                    }
                 }
+
+                if (currentNote == null) {
+                    Toast.makeText(NoteDetailsActivity.this, "Note not found", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+
+                tvDetailTitle.setText(currentNote.getTitle());
+                tvDetailUploader.setText("Uploaded by " + currentNote.getUploaderName() + " • " + currentNote.getCreatedAt());
+                tvDetailSubject.setText(currentNote.getSubject());
+                tvDetailSemester.setText("Semester " + currentNote.getSemester());
+
+                String desc = currentNote.getDescription();
+                tvDetailDescription.setText(desc != null && !desc.trim().isEmpty() ? desc : "No description provided.");
+
+                updateRatingDisplay();
+                updateBookmarkIcon();
+
+                // Load existing user rating
+                firebaseHelper.getUserRating(currentUserId, noteId, new FirebaseHelper.DataCallback<Float>() {
+                    @Override
+                    public void onSuccess(Float userRating) {
+                        ratingBarUser.setRating(userRating != null ? userRating : 0.0f);
+                    }
+
+                    @Override
+                    public void onError(String errorMessage) {}
+                });
+
+                ratingBarUser.setOnRatingBarChangeListener((ratingBar, rating, fromUser) -> {
+                    if (fromUser && rating > 0) {
+                        firebaseHelper.addOrUpdateRating(currentUserId, noteId, rating, new FirebaseHelper.DataCallback<Boolean>() {
+                            @Override
+                            public void onSuccess(Boolean success) {
+                                Toast.makeText(NoteDetailsActivity.this, "Rating updated: " + rating + " stars", Toast.LENGTH_SHORT).show();
+                                loadNoteDetails(); // Refresh rating averages
+                            }
+
+                            @Override
+                            public void onError(String errorMessage) {
+                                Toast.makeText(NoteDetailsActivity.this, "Rating failed: " + errorMessage, Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Toast.makeText(NoteDetailsActivity.this, "Failed to load details: " + errorMessage, Toast.LENGTH_SHORT).show();
+                finish();
             }
         });
     }
@@ -134,27 +158,42 @@ public class NoteDetailsActivity extends AppCompatActivity {
     }
 
     private void toggleBookmark() {
-        int userId = sessionManager.getUserId();
-        boolean isBookmarked = databaseHelper.toggleBookmark(userId, currentNote.getId());
-        currentNote.setBookmarked(isBookmarked);
-        updateBookmarkIcon();
+        if (currentNote == null) return;
+        String userId = sessionManager.getUserId();
+        firebaseHelper.toggleBookmark(userId, currentNote.getId(), new FirebaseHelper.DataCallback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean isBookmarked) {
+                currentNote.setBookmarked(isBookmarked);
+                updateBookmarkIcon();
 
-        String msg = isBookmarked ? "Added to bookmarks" : "Removed from bookmarks";
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                String msg = isBookmarked ? "Added to bookmarks" : "Removed from bookmarks";
+                Toast.makeText(NoteDetailsActivity.this, msg, Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Toast.makeText(NoteDetailsActivity.this, "Bookmark error: " + errorMessage, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void openPdfDocument() {
+        if (currentNote == null) return;
         String uriStr = currentNote.getFileUri();
         if (uriStr != null && !uriStr.trim().isEmpty()) {
             try {
                 Uri pdfUri = Uri.parse(uriStr);
                 Intent intent = new Intent(Intent.ACTION_VIEW);
-                
+
                 if ("file".equalsIgnoreCase(pdfUri.getScheme())) {
                     File file = new File(pdfUri.getPath());
                     pdfUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
+                } else if ("http".equalsIgnoreCase(pdfUri.getScheme()) || "https".equalsIgnoreCase(pdfUri.getScheme())) {
+                    intent.setDataAndType(pdfUri, "application/pdf");
+                    startActivity(Intent.createChooser(intent, "Open PDF with"));
+                    return;
                 }
-                
+
                 intent.setDataAndType(pdfUri, "application/pdf");
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 startActivity(Intent.createChooser(intent, "Open PDF with"));
@@ -164,12 +203,11 @@ public class NoteDetailsActivity extends AppCompatActivity {
             }
         }
 
-        // Demo fallback for sample notes without local files
-        Toast.makeText(this, "Opening PDF: " + currentNote.getFileName() + "\n(Sample Document)", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "Opening PDF: " + currentNote.getFileName(), Toast.LENGTH_LONG).show();
     }
 
     private void confirmDeleteNote() {
-        if (!sessionManager.isAdmin()) {
+        if (!sessionManager.isAdmin() || currentNote == null) {
             Toast.makeText(this, "Only Administrators can delete notes", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -178,14 +216,19 @@ public class NoteDetailsActivity extends AppCompatActivity {
                 .setTitle("Delete Note")
                 .setMessage("Are you sure you want to permanently delete '" + currentNote.getTitle() + "'?")
                 .setPositiveButton("Delete", (dialog, which) -> {
-                    boolean success = databaseHelper.deleteNote(currentNote.getId());
-                    if (success) {
-                        Toast.makeText(NoteDetailsActivity.this, "Note deleted successfully", Toast.LENGTH_SHORT).show();
-                        setResult(RESULT_OK);
-                        finish();
-                    } else {
-                        Toast.makeText(NoteDetailsActivity.this, "Failed to delete note", Toast.LENGTH_SHORT).show();
-                    }
+                    firebaseHelper.deleteNote(currentNote.getId(), new FirebaseHelper.DataCallback<Boolean>() {
+                        @Override
+                        public void onSuccess(Boolean success) {
+                            Toast.makeText(NoteDetailsActivity.this, "Note deleted successfully", Toast.LENGTH_SHORT).show();
+                            setResult(RESULT_OK);
+                            finish();
+                        }
+
+                        @Override
+                        public void onError(String errorMessage) {
+                            Toast.makeText(NoteDetailsActivity.this, "Failed to delete note: " + errorMessage, Toast.LENGTH_SHORT).show();
+                        }
+                    });
                 })
                 .setNegativeButton("Cancel", null)
                 .show();

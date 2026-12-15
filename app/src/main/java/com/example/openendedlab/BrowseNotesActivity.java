@@ -19,7 +19,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
 public class BrowseNotesActivity extends AppCompatActivity implements NoteAdapter.OnNoteClickListener {
@@ -30,7 +29,7 @@ public class BrowseNotesActivity extends AppCompatActivity implements NoteAdapte
     private RecyclerView rvBrowseNotes;
     private TextView tvEmptyBrowse;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
     private NoteAdapter noteAdapter;
     private List<Note> noteList;
@@ -41,10 +40,18 @@ public class BrowseNotesActivity extends AppCompatActivity implements NoteAdapte
         setContentView(R.layout.activity_browse_notes);
 
         sessionManager = new SessionManager(this);
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         initViews();
         setupFilters();
+
+        if (getIntent().hasExtra("search_query")) {
+            String initialQuery = getIntent().getStringExtra("search_query");
+            if (initialQuery != null) {
+                etSearchBrowse.setText(initialQuery);
+            }
+        }
+
         loadNotes();
     }
 
@@ -107,30 +114,38 @@ public class BrowseNotesActivity extends AppCompatActivity implements NoteAdapte
     }
 
     private void loadNotes() {
-        int currentUserId = sessionManager.getUserId();
+        String currentUserId = sessionManager.getUserId();
         String query = etSearchBrowse.getText().toString();
-        
+
         String category = spinnerFilterCategory.getSelectedItem() != null ? spinnerFilterCategory.getSelectedItem().toString() : "All Subjects";
         if ("All Subjects".equalsIgnoreCase(category)) category = "All";
 
         int semPos = spinnerFilterSemester.getSelectedItemPosition();
-        Integer semester = semPos > 0 ? semPos : null;
+        int semester = semPos > 0 ? semPos : 0;
 
-        List<Note> results = databaseHelper.searchNotes(query, category, semester, currentUserId);
+        firebaseHelper.searchNotes(query, category, semester, currentUserId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> results) {
+                int sortPos = spinnerSortBy.getSelectedItemPosition();
+                if (sortPos == 1) { // Highest Rated
+                    Collections.sort(results, (n1, n2) -> Float.compare(n2.getAverageRating(), n1.getAverageRating()));
+                }
 
-        int sortPos = spinnerSortBy.getSelectedItemPosition();
-        if (sortPos == 1) { // Highest Rated
-            Collections.sort(results, (n1, n2) -> Float.compare(n2.getAverageRating(), n1.getAverageRating()));
-        }
+                noteList = results;
+                noteAdapter.updateList(noteList);
 
-        noteList = results;
-        noteAdapter.updateList(noteList);
+                if (noteList.isEmpty()) {
+                    tvEmptyBrowse.setVisibility(View.VISIBLE);
+                } else {
+                    tvEmptyBrowse.setVisibility(View.GONE);
+                }
+            }
 
-        if (noteList.isEmpty()) {
-            tvEmptyBrowse.setVisibility(View.VISIBLE);
-        } else {
-            tvEmptyBrowse.setVisibility(View.GONE);
-        }
+            @Override
+            public void onError(String errorMessage) {
+                tvEmptyBrowse.setVisibility(View.VISIBLE);
+            }
+        });
     }
 
     @Override
@@ -142,13 +157,22 @@ public class BrowseNotesActivity extends AppCompatActivity implements NoteAdapte
 
     @Override
     public void onBookmarkClick(Note note, int position) {
-        int userId = sessionManager.getUserId();
-        boolean isBookmarked = databaseHelper.toggleBookmark(userId, note.getId());
-        note.setBookmarked(isBookmarked);
-        noteAdapter.notifyItemChanged(position);
+        String userId = sessionManager.getUserId();
+        firebaseHelper.toggleBookmark(userId, note.getId(), new FirebaseHelper.DataCallback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean isBookmarked) {
+                note.setBookmarked(isBookmarked);
+                noteAdapter.notifyItemChanged(position);
 
-        String msg = isBookmarked ? "Added to bookmarks" : "Removed from bookmarks";
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                String msg = isBookmarked ? "Added to bookmarks" : "Removed from bookmarks";
+                Toast.makeText(BrowseNotesActivity.this, msg, Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Toast.makeText(BrowseNotesActivity.this, "Bookmark failed: " + errorMessage, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     @Override

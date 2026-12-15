@@ -22,14 +22,14 @@ public class RegisterActivity extends AppCompatActivity {
     private MaterialButton btnRegister;
     private TextView tvLogin;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
 
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         etFullName = findViewById(R.id.etFullName);
         etRegEmail = findViewById(R.id.etRegEmail);
@@ -90,21 +90,23 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        if (databaseHelper.isEmailExists(email)) {
-            etRegEmail.setError("This email is already registered");
-            etRegEmail.requestFocus();
-            return;
-        }
-
         String role = rbStudent.isChecked() ? User.ROLE_STUDENT : User.ROLE_ADMIN;
 
-        boolean success = databaseHelper.registerUser(name, email, password, role);
-        if (success) {
-            Toast.makeText(this, "Registration successful! Please login.", Toast.LENGTH_LONG).show();
-            startActivity(new Intent(RegisterActivity.this, LoginActivity.class));
-            finish();
-        } else {
-            Toast.makeText(this, "Registration failed. Please try again.", Toast.LENGTH_SHORT).show();
-        }
+        btnRegister.setEnabled(false);
+        firebaseHelper.registerUser(name, email, password, role, new FirebaseHelper.DataCallback<User>() {
+            @Override
+            public void onSuccess(User data) {
+                btnRegister.setEnabled(true);
+                Toast.makeText(RegisterActivity.this, "Registration successful! Please login.", Toast.LENGTH_LONG).show();
+                startActivity(new Intent(RegisterActivity.this, LoginActivity.class));
+                finish();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                btnRegister.setEnabled(true);
+                Toast.makeText(RegisterActivity.this, "Registration failed: " + errorMessage, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 }

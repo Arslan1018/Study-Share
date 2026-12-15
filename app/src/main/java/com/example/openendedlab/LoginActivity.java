@@ -18,7 +18,7 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialButton btnLogin;
     private TextView tvRegister;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
 
     @Override
@@ -34,7 +34,7 @@ public class LoginActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_login);
 
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         etEmail = findViewById(R.id.etEmail);
         etPassword = findViewById(R.id.etPassword);
@@ -70,14 +70,22 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        User user = databaseHelper.loginUser(email, password);
-        if (user != null) {
-            sessionManager.createSession(user.getId(), user.getName(), user.getEmail(), user.getRole());
-            Toast.makeText(this, "Welcome " + user.getName() + " (" + user.getRole() + ")", Toast.LENGTH_SHORT).show();
-            startActivity(new Intent(LoginActivity.this, MainActivity.class));
-            finish();
-        } else {
-            Toast.makeText(this, "Invalid email or password", Toast.LENGTH_LONG).show();
-        }
+        btnLogin.setEnabled(false);
+        firebaseHelper.loginUser(email, password, new FirebaseHelper.DataCallback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                btnLogin.setEnabled(true);
+                sessionManager.createSession(user.getId(), user.getName(), user.getEmail(), user.getRole());
+                Toast.makeText(LoginActivity.this, "Welcome " + user.getName() + " (" + user.getRole() + ")", Toast.LENGTH_SHORT).show();
+                startActivity(new Intent(LoginActivity.this, MainActivity.class));
+                finish();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                btnLogin.setEnabled(true);
+                Toast.makeText(LoginActivity.this, "Login failed: " + errorMessage, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 }

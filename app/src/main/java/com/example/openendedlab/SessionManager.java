@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 
 import androidx.appcompat.app.AppCompatDelegate;
 
+import com.google.firebase.auth.FirebaseAuth;
+
 public class SessionManager {
     private static final String PREF_NAME = "StudyShareSession";
     private static final String KEY_IS_LOGGED_IN = "isLoggedIn";
@@ -26,9 +28,9 @@ public class SessionManager {
         editor = pref.edit();
     }
 
-    public void createSession(int userId, String name, String email, String role) {
+    public void createSession(String userId, String name, String email, String role) {
         editor.putBoolean(KEY_IS_LOGGED_IN, true);
-        editor.putInt(KEY_USER_ID, userId);
+        editor.putString(KEY_USER_ID, userId);
         editor.putString(KEY_USER_NAME, name);
         editor.putString(KEY_USER_EMAIL, email);
         editor.putString(KEY_USER_ROLE, role);
@@ -36,11 +38,11 @@ public class SessionManager {
     }
 
     public boolean isLoggedIn() {
-        return pref.getBoolean(KEY_IS_LOGGED_IN, false);
+        return pref.getBoolean(KEY_IS_LOGGED_IN, false) && FirebaseAuth.getInstance().getCurrentUser() != null;
     }
 
-    public int getUserId() {
-        return pref.getInt(KEY_USER_ID, -1);
+    public String getUserId() {
+        return pref.getString(KEY_USER_ID, "");
     }
 
     public String getUserName() {
@@ -81,6 +83,7 @@ public class SessionManager {
     }
 
     public void logoutUser() {
+        FirebaseAuth.getInstance().signOut();
         editor.clear();
         editor.apply();
     }

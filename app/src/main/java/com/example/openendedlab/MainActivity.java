@@ -26,13 +26,12 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
     private RecyclerView rvCategories, rvRecentNotes, rvPopularNotes;
     private BottomNavigationView bottomNavigation;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
 
     private CategoryAdapter categoryAdapter;
     private NoteAdapter recentNoteAdapter, popularNoteAdapter;
     private List<Category> categoryList;
-    private List<Note> recentNotes, popularNotes;
     private String selectedCategory = "All";
 
     @Override
@@ -47,7 +46,7 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
         }
 
         setContentView(R.layout.activity_main);
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         initViews();
         setupUserInfo();
@@ -98,17 +97,15 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
     }
 
     private void setupNotesLists() {
-        int currentUserId = sessionManager.getUserId();
-        recentNotes = databaseHelper.getRecentNotes(10, currentUserId);
-        popularNotes = databaseHelper.getPopularNotes(10, currentUserId);
-
-        recentNoteAdapter = new NoteAdapter(new ArrayList<>(recentNotes), this);
+        recentNoteAdapter = new NoteAdapter(new ArrayList<>(), this);
         rvRecentNotes.setLayoutManager(new LinearLayoutManager(this));
         rvRecentNotes.setAdapter(recentNoteAdapter);
 
-        popularNoteAdapter = new NoteAdapter(new ArrayList<>(popularNotes), this);
+        popularNoteAdapter = new NoteAdapter(new ArrayList<>(), this);
         rvPopularNotes.setLayoutManager(new LinearLayoutManager(this));
         rvPopularNotes.setAdapter(popularNoteAdapter);
+
+        refreshNotes();
     }
 
     private void setupSearch() {
@@ -135,10 +132,19 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
     }
 
     private void filterNotes(String query) {
-        int currentUserId = sessionManager.getUserId();
-        List<Note> filtered = databaseHelper.searchNotes(query, selectedCategory, null, currentUserId);
-        recentNoteAdapter.updateList(filtered);
-        popularNoteAdapter.updateList(filtered);
+        String currentUserId = sessionManager.getUserId();
+        firebaseHelper.searchNotes(query, selectedCategory, 0, currentUserId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> data) {
+                recentNoteAdapter.updateList(data);
+                popularNoteAdapter.updateList(data);
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Toast.makeText(MainActivity.this, "Filter error: " + errorMessage, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void setupBottomNavigation() {
@@ -173,22 +179,44 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
 
     @Override
     public void onBookmarkClick(Note note, int position) {
-        int userId = sessionManager.getUserId();
-        boolean isBookmarked = databaseHelper.toggleBookmark(userId, note.getId());
-        note.setBookmarked(isBookmarked);
-        
-        String msg = isBookmarked ? "Added to bookmarks" : "Removed from bookmarks";
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
-        
-        refreshNotes();
+        String userId = sessionManager.getUserId();
+        firebaseHelper.toggleBookmark(userId, note.getId(), new FirebaseHelper.DataCallback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean isBookmarked) {
+                note.setBookmarked(isBookmarked);
+                String msg = isBookmarked ? "Added to bookmarks" : "Removed from bookmarks";
+                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+                refreshNotes();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Toast.makeText(MainActivity.this, "Bookmark failed: " + errorMessage, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void refreshNotes() {
-        int currentUserId = sessionManager.getUserId();
-        recentNotes = databaseHelper.getRecentNotes(10, currentUserId);
-        popularNotes = databaseHelper.getPopularNotes(10, currentUserId);
-        recentNoteAdapter.updateList(recentNotes);
-        popularNoteAdapter.updateList(popularNotes);
+        String currentUserId = sessionManager.getUserId();
+        firebaseHelper.getRecentNotes(10, currentUserId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> data) {
+                recentNoteAdapter.updateList(data);
+            }
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
+
+        firebaseHelper.getPopularNotes(10, currentUserId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> data) {
+                popularNoteAdapter.updateList(data);
+            }
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
     }
 
     @Override

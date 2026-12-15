@@ -23,7 +23,7 @@ public class ProfileActivity extends AppCompatActivity {
     private MaterialButton btnAdminDashboard, btnProfileLogout;
     private ImageButton btnBack;
 
-    private DatabaseHelper databaseHelper;
+    private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
 
     @Override
@@ -37,7 +37,7 @@ public class ProfileActivity extends AppCompatActivity {
             return;
         }
 
-        databaseHelper = new DatabaseHelper(this);
+        firebaseHelper = new FirebaseHelper();
 
         initViews();
         loadUserProfile();
@@ -84,18 +84,32 @@ public class ProfileActivity extends AppCompatActivity {
         tvProfileEmail.setText(sessionManager.getUserEmail());
         tvProfileRole.setText(sessionManager.getUserRole());
 
-        int userId = sessionManager.getUserId();
-        List<Note> allNotes = databaseHelper.getAllNotes(userId);
-        int uploadedCount = 0;
-        for (Note n : allNotes) {
-            if (n.getUploadedById() == userId) {
-                uploadedCount++;
+        String userId = sessionManager.getUserId();
+        firebaseHelper.getAllNotes(userId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> allNotes) {
+                int uploadedCount = 0;
+                for (Note n : allNotes) {
+                    if (userId.equals(n.getUploadedById())) {
+                        uploadedCount++;
+                    }
+                }
+                tvCountUploaded.setText(String.valueOf(uploadedCount));
             }
-        }
-        tvCountUploaded.setText(String.valueOf(uploadedCount));
 
-        List<Note> bookmarked = databaseHelper.getBookmarkedNotes(userId);
-        tvCountBookmarked.setText(String.valueOf(bookmarked.size()));
+            @Override
+            public void onError(String errorMessage) {}
+        });
+
+        firebaseHelper.getBookmarkedNotes(userId, new FirebaseHelper.DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> bookmarked) {
+                tvCountBookmarked.setText(String.valueOf(bookmarked.size()));
+            }
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
     }
 
     private void setupThemeOptions() {
