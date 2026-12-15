@@ -38,7 +38,7 @@ public class SessionManager {
     }
 
     public boolean isLoggedIn() {
-        return pref.getBoolean(KEY_IS_LOGGED_IN, false) && FirebaseAuth.getInstance().getCurrentUser() != null;
+        return pref.getBoolean(KEY_IS_LOGGED_IN, false) && getUserId() != null && !getUserId().trim().isEmpty();
     }
 
     public String getUserId() {
@@ -83,7 +83,11 @@ public class SessionManager {
     }
 
     public void logoutUser() {
-        FirebaseAuth.getInstance().signOut();
+        try {
+            FirebaseAuth.getInstance().signOut();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
         editor.clear();
         editor.apply();
     }

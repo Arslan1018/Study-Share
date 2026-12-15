@@ -23,6 +23,7 @@ public class RegisterActivity extends AppCompatActivity {
     private TextView tvLogin;
 
     private FirebaseHelper firebaseHelper;
+    private SessionManager sessionManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -30,6 +31,7 @@ public class RegisterActivity extends AppCompatActivity {
         setContentView(R.layout.activity_register);
 
         firebaseHelper = new FirebaseHelper();
+        sessionManager = new SessionManager(this);
 
         etFullName = findViewById(R.id.etFullName);
         etRegEmail = findViewById(R.id.etRegEmail);
@@ -95,10 +97,13 @@ public class RegisterActivity extends AppCompatActivity {
         btnRegister.setEnabled(false);
         firebaseHelper.registerUser(name, email, password, role, new FirebaseHelper.DataCallback<User>() {
             @Override
-            public void onSuccess(User data) {
+            public void onSuccess(User user) {
                 btnRegister.setEnabled(true);
-                Toast.makeText(RegisterActivity.this, "Registration successful! Please login.", Toast.LENGTH_LONG).show();
-                startActivity(new Intent(RegisterActivity.this, LoginActivity.class));
+                sessionManager.createSession(user.getId(), user.getName(), user.getEmail(), user.getRole());
+                Toast.makeText(RegisterActivity.this, "Welcome " + user.getName() + "!", Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(RegisterActivity.this, MainActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
                 finish();
             }
 
