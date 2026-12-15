@@ -101,7 +101,12 @@ public class NoteDetailsActivity extends AppCompatActivity {
                 tvDetailSemester.setText("Semester " + currentNote.getSemester());
 
                 String desc = currentNote.getDescription();
-                tvDetailDescription.setText(desc != null && !desc.trim().isEmpty() ? desc : "No description provided.");
+                String richContent = SamplePdfGenerator.getContentForNote(currentNote);
+                if (desc != null && !desc.trim().isEmpty()) {
+                    tvDetailDescription.setText(desc + "\n\n" + richContent);
+                } else {
+                    tvDetailDescription.setText(richContent);
+                }
 
                 updateRatingDisplay();
                 updateBookmarkIcon();
@@ -179,6 +184,20 @@ public class NoteDetailsActivity extends AppCompatActivity {
 
     private void openPdfDocument() {
         if (currentNote == null) return;
+
+        Uri generatedPdfUri = SamplePdfGenerator.getOrGeneratePdfUri(this, currentNote);
+        if (generatedPdfUri != null) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(generatedPdfUri, "application/pdf");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(intent, "Open PDF with"));
+                return;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
         String uriStr = currentNote.getFileUri();
         if (uriStr != null && !uriStr.trim().isEmpty()) {
             try {
@@ -188,10 +207,6 @@ public class NoteDetailsActivity extends AppCompatActivity {
                 if ("file".equalsIgnoreCase(pdfUri.getScheme())) {
                     File file = new File(pdfUri.getPath());
                     pdfUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
-                } else if ("http".equalsIgnoreCase(pdfUri.getScheme()) || "https".equalsIgnoreCase(pdfUri.getScheme())) {
-                    intent.setDataAndType(pdfUri, "application/pdf");
-                    startActivity(Intent.createChooser(intent, "Open PDF with"));
-                    return;
                 }
 
                 intent.setDataAndType(pdfUri, "application/pdf");
