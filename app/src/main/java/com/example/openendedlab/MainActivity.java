@@ -20,7 +20,7 @@ import java.util.List;
 
 public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNoteClickListener {
 
-    private TextView tvWelcomeUser, tvRoleBadge;
+    private TextView tvWelcomeUser, tvRoleBadge, tvApiQuote;
     private ImageButton btnLogout;
     private EditText etSearchHome;
     private RecyclerView rvCategories, rvRecentNotes, rvPopularNotes;
@@ -28,6 +28,7 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
 
     private FirebaseHelper firebaseHelper;
     private SessionManager sessionManager;
+    private ApiService apiService;
 
     private CategoryAdapter categoryAdapter;
     private NoteAdapter recentNoteAdapter, popularNoteAdapter;
@@ -47,6 +48,7 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
 
         setContentView(R.layout.activity_main);
         firebaseHelper = new FirebaseHelper();
+        apiService = new ApiService();
 
         initViews();
         setupUserInfo();
@@ -54,11 +56,13 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
         setupNotesLists();
         setupSearch();
         setupBottomNavigation();
+        fetchRestApiQuote();
     }
 
     private void initViews() {
         tvWelcomeUser = findViewById(R.id.tvWelcomeUser);
         tvRoleBadge = findViewById(R.id.tvRoleBadge);
+        tvApiQuote = findViewById(R.id.tvApiQuote);
         btnLogout = findViewById(R.id.btnLogout);
         etSearchHome = findViewById(R.id.etSearchHome);
         rvCategories = findViewById(R.id.rvCategories);
@@ -71,6 +75,20 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.OnNot
             Toast.makeText(this, "Logged out successfully", Toast.LENGTH_SHORT).show();
             startActivity(new Intent(MainActivity.this, LoginActivity.class));
             finish();
+        });
+    }
+
+    private void fetchRestApiQuote() {
+        apiService.fetchEducationalQuote(new ApiService.ApiCallback<String>() {
+            @Override
+            public void onSuccess(String result) {
+                if (tvApiQuote != null) {
+                    tvApiQuote.setText(result);
+                }
+            }
+
+            @Override
+            public void onError(String error) {}
         });
     }
 

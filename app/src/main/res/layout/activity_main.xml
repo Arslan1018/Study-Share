@@ -126,6 +126,44 @@
 
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- REST API Daily Educational Quote Banner -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardApiQuote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp"
+                app:cardBackgroundColor="@color/chip_bg">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="REST API • Daily Educational Insight"
+                        android:textColor="@color/blue_primary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvApiQuote"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="&quot;Learning is a treasure that will follow its owner everywhere.&quot;"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="italic" />
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Categories Section -->
             <TextView
                 android:layout_width="wrap_content"
